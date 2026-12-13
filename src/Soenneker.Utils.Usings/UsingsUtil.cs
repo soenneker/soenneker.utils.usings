@@ -83,7 +83,9 @@ public sealed class UsingsUtil : IUsingsUtil
             .WithChangedOption(FormattingOptions.TabSize, LanguageNames.CSharp, 4);
 
         CodeFixProvider provider = _addImportProvider.Value;
-        var actions = new List<CodeAction>(capacity: 4);
+        // Only the first registered action is applied. Reuse a single callback across diagnostics.
+        CodeAction? firstAction = null;
+        Action<CodeAction, ImmutableArray<Diagnostic>> registerAction = (action, _) => firstAction ??= action;
 
         do
         {
@@ -135,21 +137,21 @@ public sealed class UsingsUtil : IUsingsUtil
 
                     Diagnostic diagnostic = filtered[i];
 
-                    actions.Clear();
+                    firstAction = null;
 
                     // Correct constructor: (document, diagnostic, registerCodeFix, cancellationToken)
                     var context = new CodeFixContext(
                         document,
                         diagnostic,
-                        (action, _) => actions.Add(action),
+                        registerAction,
                         cancellationToken);
 
                     await provider.RegisterCodeFixesAsync(context).NoSync();
 
-                    if (actions.Count > 0)
+                    if (firstAction is not null)
                     {
                         ImmutableArray<CodeActionOperation> operations =
-                            await actions[0].GetOperationsAsync(cancellationToken).NoSync();
+                            await firstAction.GetOperationsAsync(cancellationToken).NoSync();
 
                         for (int opIndex = 0; opIndex < operations.Length; opIndex++)
                         {
@@ -162,6 +164,9 @@ public sealed class UsingsUtil : IUsingsUtil
                         }
                     }
                 }
+
+                if (ReferenceEquals(document, originalDoc))
+                    continue;
 
                 SyntaxNode? originalRoot = await originalDoc.GetSyntaxRootAsync(cancellationToken).NoSync();
                 SyntaxNode? updatedRoot = await document.GetSyntaxRootAsync(cancellationToken).NoSync();
