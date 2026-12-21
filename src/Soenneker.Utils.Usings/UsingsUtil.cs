@@ -34,12 +34,6 @@ public sealed class UsingsUtil : IUsingsUtil
         "CS1061", // does not contain definition
     };
 
-    private static readonly HashSet<string> _harmfulDiagnosticIds = new(StringComparer.Ordinal)
-    {
-        "CS0104", // ambiguous reference
-        "CS0433", // type exists in both assemblies
-    };
-
     private static readonly Lazy<CodeFixProvider> _addImportProvider = new(() =>
     {
         var type = Type.GetType(
@@ -188,7 +182,7 @@ public sealed class UsingsUtil : IUsingsUtil
                 }
 
                 // Only now do a full scan for harmful diagnostics (because doc changed).
-                if (ContainsAnyDiagnostic(semanticModel.GetDiagnostics(cancellationToken: cancellationToken), _harmfulDiagnosticIds))
+                if (ContainsHarmfulDiagnostic(semanticModel.GetDiagnostics(cancellationToken: cancellationToken)))
                 {
                     _logger.LogWarning("Harmful diagnostics in {DocPath}, skipping write.", docPath);
                     continue;
@@ -270,11 +264,11 @@ public sealed class UsingsUtil : IUsingsUtil
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool ContainsAnyDiagnostic(ImmutableArray<Diagnostic> diagnostics, HashSet<string> ids)
+    private static bool ContainsHarmfulDiagnostic(ImmutableArray<Diagnostic> diagnostics)
     {
         for (int i = 0; i < diagnostics.Length; i++)
         {
-            if (ids.Contains(diagnostics[i].Id))
+            if (diagnostics[i].Id is "CS0104" or "CS0433")
                 return true;
         }
 
