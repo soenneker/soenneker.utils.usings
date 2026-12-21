@@ -182,14 +182,15 @@ public sealed class UsingsUtil : IUsingsUtil
                 }
 
                 // Only now do a full scan for harmful diagnostics (because doc changed).
-                if (ContainsHarmfulDiagnostic(semanticModel.GetDiagnostics(cancellationToken: cancellationToken)))
+                ImmutableArray<Diagnostic> updatedDiagnostics = semanticModel.GetDiagnostics(cancellationToken: cancellationToken);
+                if (ContainsHarmfulDiagnostic(updatedDiagnostics))
                 {
                     _logger.LogWarning("Harmful diagnostics in {DocPath}, skipping write.", docPath);
                     continue;
                 }
 
                 if (_logger.IsEnabled(LogLevel.Information))
-                    totalResolved += CountResolved(filtered, semanticModel, cancellationToken);
+                    totalResolved += updatedDiagnostics.IsEmpty ? filtered.Count : CountResolved(filtered, semanticModel, cancellationToken);
 
                 SourceText originalText = await originalDoc.GetTextAsync(cancellationToken).NoSync();
                 SourceText updatedText = await document.GetTextAsync(cancellationToken).NoSync();
